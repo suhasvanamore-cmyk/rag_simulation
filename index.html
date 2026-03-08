@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>RAG Simulator</title>
+<style>
+body{
+font-family: Inter, system-ui, Arial;
+background:#0f172a;
+color:white;
+margin:0;
+padding:0;
+}
+
+header{
+padding:20px;
+font-size:24px;
+font-weight:700;
+background:#020617;
+border-bottom:1px solid #1e293b;
+}
+
+.container{
+padding:20px;
+max-width:1100px;
+margin:auto;
+}
+
+.card{
+background:#020617;
+border:1px solid #1e293b;
+padding:18px;
+border-radius:10px;
+margin-bottom:20px;
+}
+
+textarea,input{
+width:100%;
+background:#020617;
+border:1px solid #334155;
+color:white;
+padding:10px;
+border-radius:6px;
+margin-top:10px;
+}
+
+button{
+background:#6366f1;
+border:none;
+padding:10px 14px;
+border-radius:6px;
+color:white;
+cursor:pointer;
+margin-top:10px;
+}
+
+button:hover{
+background:#4f46e5;
+}
+
+.step{
+margin-top:15px;
+padding:12px;
+background:#020617;
+border-left:4px solid #6366f1;
+}
+
+.chunk{
+background:#1e293b;
+padding:6px;
+border-radius:6px;
+margin:5px 0;
+font-size:14px;
+}
+
+.vector{
+font-size:12px;
+color:#94a3b8;
+}
+
+.result{
+background:#1e293b;
+padding:10px;
+border-radius:6px;
+margin-top:10px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+RAG Simulator (HTML Only)
+</header>
+
+<div class="container">
+
+<div class="card">
+<h3>Step 1 — Add Documents</h3>
+<textarea id="docs" rows="4">RAG stands for Retrieval Augmented Generation. It allows language models to use external knowledge.
+
+Embeddings convert text into vectors. Similar meaning texts produce similar vectors.
+
+Vector databases store embeddings and allow similarity search.</textarea>
+<button onclick="chunkDocs()">Chunk Documents</button>
+</div>
+
+<div class="card">
+<h3>Step 2 — Chunks</h3>
+<div id="chunks"></div>
+</div>
+
+<div class="card">
+<h3>Step 3 — Embeddings (Simulated)</h3>
+<div id="embeddings"></div>
+</div>
+
+<div class="card">
+<h3>Step 4 — Ask a Question</h3>
+<input id="query" placeholder="Ask something like: What are embeddings?"/>
+<button onclick="runQuery()">Run RAG</button>
+</div>
+
+<div class="card">
+<h3>Step 5 — Retrieved Chunks</h3>
+<div id="retrieved"></div>
+</div>
+
+<div class="card">
+<h3>Step 6 — Generated Answer</h3>
+<div id="answer"></div>
+</div>
+
+</div>
+
+<script>
+
+let chunks=[]
+let vectors=[]
+
+function chunkDocs(){
+
+const text=document.getElementById("docs").value
+
+chunks=text.split(/[.!?]/).map(c=>c.trim()).filter(c=>c.length>10)
+
+const chunkDiv=document.getElementById("chunks")
+chunkDiv.innerHTML=""
+
+chunks.forEach((c,i)=>{
+chunkDiv.innerHTML+=`<div class="chunk">Chunk ${i+1}: ${c}</div>`
+})
+
+createEmbeddings()
+
+}
+
+function wordVector(word){
+
+let v=[0,0,0]
+
+for(let i=0;i<word.length;i++){
+v[i%3]+=word.charCodeAt(i)
+}
+
+return v
+
+}
+
+function embed(text){
+
+const words=text.toLowerCase().split(/\W+/)
+
+let vec=[0,0,0]
+
+words.forEach(w=>{
+const wv=wordVector(w)
+vec[0]+=wv[0]
+vec[1]+=wv[1]
+vec[2]+=wv[2]
+})
+
+return vec
+
+}
+
+function createEmbeddings(){
+
+vectors=chunks.map(c=>embed(c))
+
+const embDiv=document.getElementById("embeddings")
+embDiv.innerHTML=""
+
+vectors.forEach((v,i)=>{
+embDiv.innerHTML+=`
+<div class="chunk">
+Chunk ${i+1}
+<div class="vector">Vector: [${v.join(", ")}]</div>
+</div>`
+})
+
+}
+
+function similarity(a,b){
+
+let dot=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+
+let magA=Math.sqrt(a.reduce((s,x)=>s+x*x,0))
+let magB=Math.sqrt(b.reduce((s,x)=>s+x*x,0))
+
+return dot/(magA*magB)
+
+}
+
+function runQuery(){
+
+const q=document.getElementById("query").value
+
+const qVec=embed(q)
+
+let scores=vectors.map((v,i)=>({
+chunk:chunks[i],
+score:similarity(qVec,v)
+}))
+
+scores.sort((a,b)=>b.score-a.score)
+
+const top=scores.slice(0,2)
+
+const ret=document.getElementById("retrieved")
+ret.innerHTML=""
+
+top.forEach(r=>{
+ret.innerHTML+=`
+<div class="result">
+${r.chunk}
+<br/>
+Similarity: ${r.score.toFixed(3)}
+</div>`
+})
+
+generateAnswer(top,q)
+
+}
+
+function generateAnswer(chunks,query){
+
+let combined=chunks.map(c=>c.chunk).join(". ")
+
+let ans=`Based on retrieved knowledge:
+
+${combined}
+
+Answer (simulated LLM): The question "${query}" relates to the information above.`
+
+document.getElementById("answer").innerHTML=`<div class="result">${ans}</div>`
+
+}
+
+</script>
+
+</body>
+</html>
